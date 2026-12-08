@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проект: Извлечение персонажей</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Handjet:wght@400..700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0b0d; --panel: #121418; --panel2: #1a1d22; --ink: #e6e8ea; --muted: #8b929c; --line: #323843;
+    --accent: #b8ff1a; --accent-dim: #243a08; --accent-ink: #0a0b0d; --mark: #8b4dff;
+    --danger: #ff6b78; --danger-soft: #2a1216; --danger-line: #5a2630;
+    --font: "Handjet", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 19px/1.5 var(--font); }
+  header { background: var(--panel); border-bottom: 2px solid var(--line); }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .brand { font: 600 24px var(--font); margin-right: auto; }
+  nav { display: flex; gap: 6px; }
+  nav button, nav a { font: inherit; color: var(--muted); background: none; border: 0; padding: 6px 12px; border-radius: 2px; cursor: pointer; text-decoration: none; }
+  nav button:hover, nav a:hover { background: var(--panel2); color: var(--ink); }
+  nav button[aria-current="true"] { background: var(--accent-dim); color: var(--accent); }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+  .panel { background: var(--panel); border: 2px solid var(--line); border-radius: 2px; padding: 18px; }
+  h2 { font: 600 20px var(--font); margin: 0 0 10px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  textarea { width: 100%; min-height: 150px; resize: vertical; padding: 12px; background: #0e1013; border: 2px solid var(--line); border-radius: 2px; font: 18px/1.6 var(--font); color: var(--ink); }
+  textarea::placeholder { color: var(--muted); }
+  textarea:focus, button:focus-visible, tr:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn { font: inherit; padding: 8px 14px; border-radius: 2px; border: 2px solid var(--line); background: var(--panel); cursor: pointer; color: var(--ink); }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 9px 20px; }
+  .btn.primary:hover { background: #d3ff6b; border-color: #d3ff6b; color: var(--accent-ink); }
+  .btn:disabled { opacity: .6; cursor: progress; }
+  .muted { color: var(--muted); font-size: 16px; }
+  .over { color: var(--danger); font-weight: 600; }
+  #error { display: none; margin-top: 12px; padding: 10px 12px; border: 2px solid var(--danger-line); background: var(--danger-soft); color: var(--danger); border-radius: 2px; }
+  #results { display: none; gap: 18px; }
+  .grid { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 18px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .tablewrap { max-height: 440px; overflow: auto; border: 2px solid var(--line); border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 17px; }
+  th { position: sticky; top: 0; background: var(--panel2); text-align: left; font-weight: 600; padding: 8px 10px; border-bottom: 2px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid #23272e; vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.var { color: var(--muted); font-size: 15px; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--panel2); }
+  tbody tr[aria-selected="true"] { background: var(--accent-dim); color: var(--accent); }
+  tbody tr[aria-selected="true"] td.var { color: #8fbf26; }
+  #graphbox { border: 2px solid var(--line); border-radius: 2px; background: #0e1013; }
+  svg { display: block; width: 100%; height: 440px; touch-action: none; }
+  .edge { stroke: #4a515c; stroke-linecap: round; }
+  .edge.on { stroke: var(--accent); }
+  .edge.dim { opacity: .18; }
+  .node circle { fill: var(--accent-dim); stroke: var(--accent); stroke-width: 2; cursor: grab; }
+  .node.sel circle { fill: var(--accent); }
+  .node.dim { opacity: .35; }
+  .node text { font: 15px var(--font); fill: var(--ink); paint-order: stroke; stroke: #0e1013; stroke-width: 3px; pointer-events: none; text-anchor: middle; }
+  #reading { font: 19px/1.7 var(--font); white-space: pre-wrap; max-height: 320px; overflow: auto; padding: 14px; background: #0e1013; border: 2px solid var(--line); border-radius: 2px; }
+  mark { background: var(--mark); color: #fff; padding: 0 2px; border-radius: 2px; }
+  .badge { font-size: 15px; padding: 2px 8px; border-radius: 2px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  input[type=range] { width: 150px; accent-color: var(--accent); }
+  #about { display: none; max-width: 760px; }
+  #about p, #about li { color: #c4c9cf; }
+  code { background: var(--panel2); color: var(--accent); padding: 1px 5px; border-radius: 2px; font: inherit; font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">Проект: Извлечение персонажей</div>
+    <nav>
+      <button id="tab-main" aria-current="true" onclick="showTab('main')">Анализ</button>
+      <button id="tab-about" onclick="showTab('about')">О проекте</button>
+      <a href="/docs" target="_blank" rel="noopener">API (Swagger)</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="analyzer" class="panel">
+    <div class="row spread" style="margin-bottom:10px">
+      <h2 style="margin:0"><label for="text">Текст произведения</label></h2>
+      <div class="row">
+        <button class="btn" onclick="preset('lovecraft')">Пример: Лавкрафт</button>
+        <button class="btn" onclick="preset('vonnegut')">Пример: Воннегут</button>
+        <button class="btn" onclick="clearAll()">Очистить</button>
+      </div>
+    </div>
+    <textarea id="text" placeholder="Вставьте фрагмент на русском языке"></textarea>
+    <div class="row spread" style="margin-top:10px">
+      <span id="counter" class="muted">0 символов</span>
+      <button id="go" class="btn primary" onclick="analyze()">Найти персонажей</button>
+    </div>
+    <div id="error" role="alert"></div>
+  </section>
+
+  <div id="results">
+    <div class="grid">
+      <section class="panel">
+        <div class="row spread"><h2>Персонажи</h2><span id="model" class="badge"></span></div>
+        <p class="muted" style="margin:0 0 10px">Нажмите на строку, чтобы увидеть упоминания в тексте.</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Имя</th><th>Как встречается</th><th class="num">Раз</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="row spread">
+          <h2>Кто с кем встречается</h2>
+          <label class="muted row" style="gap:8px">Связи от <b id="minval">1</b>
+            <input id="minedge" type="range" min="1" max="1" value="1" oninput="redrawGraph()"></label>
+        </div>
+        <p class="muted" style="margin:0 0 10px">Размер круга — число упоминаний, толщина линии — сколько раз герои встретились в одном абзаце. Узлы можно двигать.</p>
+        <div id="graphbox"><svg id="graph" viewBox="0 0 760 440" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Граф совместной встречаемости"></svg></div>
+      </section>
+    </div>
+    <section class="panel" style="margin-top:18px">
+      <div class="row spread"><h2>Упоминания: <span id="selname" class="muted" style="font:inherit;font-size:inherit">выберите персонажа</span></h2>
+        <button class="btn" onclick="select(null)">Сбросить</button></div>
+      <div id="reading"></div>
+    </section>
+  </div>
+
+  <section id="about" class="panel">
+    <h2>О проекте</h2>
+    <p>Инструмент находит в художественном тексте персонажей, сводит разные имена одного героя в одного и показывает, как часто они встречаются и с кем появляются рядом.</p>
+    <ul>
+      <li><b>Поиск имён:</b> DeepPavlov <code>ner_rus_bert</code>, теги PER с точными координатами в тексте.</li>
+      <li><b>Сведение вариантов:</b> лемматизация (pymorphy3), словарь уменьшительных имён, правила по имени, отчеству и фамилии.</li>
+      <li><b>Граф:</b> два героя связаны, если упомянуты в одном абзаце (если абзацев нет, в одном блоке из пяти предложений).</li>
+      <li><b>API:</b> FastAPI, <code>POST /api/analyze</code>, документация на <code>/docs</code>. Ошибки: 400 пустой текст, 413 слишком длинный, 422 не русский язык, 503 модель недоступна.</li>
+    </ul>
+    <p><b>Ограничения.</b> Прозвища не связываются с героями. Однофамильцы и тёзки могут слиться в один узел. Качество зависит от NER-модели: она иногда принимает за имена названия мест и существ. Может давать неправильную начальную форму имени.</p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = location.protocol === "file:" ? "http://127.0.0.1:8001" : "";
+if (API) { const d = document.querySelector('a[href="/docs"]'); if (d) d.href = API + "/docs"; }
+let LIMIT = 15000, DATA = null, SOURCE = "", SEL = null, sim = null;
+
+fetch(API + "/health").then(r => r.json()).then(h => { LIMIT = h.max_text_length || LIMIT; count(); }).catch(() => {});
+$("text").addEventListener("input", count);
+function count() {
+  const n = $("text").value.length, c = $("counter");
+  c.textContent = n.toLocaleString("ru-RU") + " из " + LIMIT.toLocaleString("ru-RU") + " символов";
+  c.className = n > LIMIT ? "over" : "muted";
+}
+function showTab(t) {
+  const about = t === "about";
+  $("about").style.display = about ? "block" : "none";
+  $("analyzer").style.display = about ? "none" : "block";
+  $("results").style.display = about || !DATA ? "none" : "block";
+  $("tab-about").setAttribute("aria-current", about);
+  $("tab-main").setAttribute("aria-current", !about);
+}
+async function preset(k) {
+  try {
+    const r = await fetch(API + "/examples/" + k);
+    if (!r.ok) throw new Error();
+    $("text").value = (await r.text()).trim();
+    count(); hideError();
+  } catch (e) { showError("Не удалось загрузить пример."); }
+}
+function clearAll() { $("text").value = ""; count(); hideError(); }
+function showError(m) { const e = $("error"); e.textContent = m; e.style.display = "block"; }
+function hideError() { $("error").style.display = "none"; }
+
+async function analyze() {
+  hideError();
+  const btn = $("go"); btn.disabled = true; btn.textContent = "Анализируем…";
+  const text = $("text").value;
+  try {
+    const res = await fetch(API + "/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      let d = body.detail;
+      if (Array.isArray(d)) d = d.map(x => x.msg).join("; ");
+      showError("Ошибка " + res.status + ". " + (d || "Сервер вернул неожиданный ответ."));
+      return;
+    }
+    DATA = body; SOURCE = text; SEL = null;
+    render();
+  } catch (e) {
+    showError("Не удалось связаться с сервером. Проверьте, что он запущен.");
+  } finally { btn.disabled = false; btn.textContent = "Найти персонажей"; }
+}
+
+function render() {
+  $("results").style.display = "block";
+  $("model").textContent = DATA.model_used;
+  const rows = $("rows"); rows.textContent = "";
+  if (!DATA.characters.length) {
+    const tr = rows.insertRow(), td = tr.insertCell(); td.colSpan = 3; td.className = "muted"; td.textContent = "Персонажи не найдены. Попробуйте другой фрагмент.";
+  }
+  for (const ch of DATA.characters) {
+    const tr = rows.insertRow(); tr.dataset.id = ch.id; tr.tabIndex = 0; tr.setAttribute("aria-selected", "false");
+    tr.onclick = () => select(ch.id);
+    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(ch.id); } };
+    tr.insertCell().textContent = ch.canonical_name;
+    const v = tr.insertCell(); v.className = "var";
+    v.textContent = [...new Set(ch.mentions.map(m => m.text))].slice(0, 4).join(", ");
+    const n = tr.insertCell(); n.className = "num"; n.textContent = ch.count;
+  }
+  const maxEdge = Math.max(1, ...DATA.graph.edges.map(e => e.value));
+  const sl = $("minedge"); sl.max = maxEdge; sl.value = 1; $("minval").textContent = 1;
+  redrawGraph();
+  select(DATA.characters.length ? DATA.characters[0].id : null);
+}
+
+function select(id) {
+  SEL = id;
+  document.querySelectorAll("#rows tr[data-id]").forEach(tr => tr.setAttribute("aria-selected", tr.dataset.id === id));
+  const ch = DATA.characters.find(c => c.id === id), box = $("reading");
+  box.textContent = "";
+  if (!ch) { $("selname").textContent = "выберите персонажа"; box.textContent = SOURCE; paintGraph(); return; }
+  $("selname").textContent = ch.canonical_name + " (" + ch.count + ")";
+  let cur = 0, first = null;
+  for (const m of [...ch.mentions].sort((a, b) => a.start - b.start)) {
+    if (m.start < cur) continue;
+    box.append(document.createTextNode(SOURCE.slice(cur, m.start)));
+    const mk = document.createElement("mark"); mk.textContent = SOURCE.slice(m.start, m.end); box.append(mk);
+    first = first || mk; cur = m.end;
+  }
+  box.append(document.createTextNode(SOURCE.slice(cur)));
+  if (first) box.scrollTop = Math.max(0, first.offsetTop - 60);
+  paintGraph();
+}
+
+const W = 760, H = 440, NS = "http://www.w3.org/2000/svg";
+function redrawGraph() {
+  const min = +$("minedge").value; $("minval").textContent = min;
+  const nodes = DATA.graph.nodes.map(n => ({ ...n }));
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const edges = DATA.graph.edges.filter(e => e.value >= min && byId[e.from] && byId[e.to]).map(e => ({ ...e, a: byId[e.from], b: byId[e.to] }));
+  const maxV = Math.max(1, ...nodes.map(n => n.value));
+  nodes.forEach((n, i) => {
+    const a = 2 * Math.PI * i / Math.max(nodes.length, 1);
+    n.x = W / 2 + Math.cos(a) * 150; n.y = H / 2 + Math.sin(a) * 130; n.vx = n.vy = 0;
+    n.r = 7 + 17 * Math.sqrt(n.value / maxV);
+  });
+  sim = { nodes, edges, alpha: 1, drag: null, maxE: Math.max(1, ...edges.map(e => e.value)) };
+  const svg = $("graph"); svg.textContent = "";
+  const gE = document.createElementNS(NS, "g"), gN = document.createElementNS(NS, "g"); svg.append(gE, gN);
+  for (const e of edges) {
+    e.el = document.createElementNS(NS, "line"); e.el.setAttribute("class", "edge");
+    e.el.setAttribute("stroke-width", 1 + 5 * e.value / sim.maxE);
+    const t = document.createElementNS(NS, "title"); t.textContent = "Вместе в абзаце: " + e.value + " раз"; e.el.append(t);
+    gE.append(e.el);
+  }
+  for (const n of nodes) {
+    n.el = document.createElementNS(NS, "g"); n.el.setAttribute("class", "node");
+    const c = document.createElementNS(NS, "circle"); c.setAttribute("r", n.r);
+    const tx = document.createElementNS(NS, "text"); tx.setAttribute("y", n.r + 13); tx.textContent = n.label;
+    const t = document.createElementNS(NS, "title"); t.textContent = n.label + ": " + n.value + " упоминаний";
+    n.el.append(c, tx, t); gN.append(n.el);
+    n.el.addEventListener("pointerdown", ev => { sim.drag = n; n.el.setPointerCapture(ev.pointerId); sim.alpha = .6; select(n.id); loop(); });
+    n.el.addEventListener("pointermove", ev => { if (sim.drag === n) { const p = pt(ev); n.x = p.x; n.y = p.y; n.vx = n.vy = 0; sim.alpha = Math.max(sim.alpha, .3); } });
+    n.el.addEventListener("pointerup", () => { sim.drag = null; });
+  }
+  for (let i = 0; i < 300; i++) step();
+  draw(); paintGraph();
+}
+function pt(ev) { const svg = $("graph"), p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function step() {
+  const { nodes, edges } = sim, k = sim.alpha;
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+    const a = nodes[i], b = nodes[j]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + .01, d = Math.sqrt(d2);
+    const f = 2600 / d2 * k; dx /= d; dy /= d; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+  }
+  for (const e of edges) {
+    let dx = e.b.x - e.a.x, dy = e.b.y - e.a.y; const d = Math.sqrt(dx * dx + dy * dy) + .01, rest = 110;
+    const f = (d - rest) * .02 * k; dx /= d; dy /= d; e.a.vx += dx * f; e.a.vy += dy * f; e.b.vx -= dx * f; e.b.vy -= dy * f;
+  }
+  for (const n of nodes) {
+    if (sim.drag === n) continue;
+    n.vx += (W / 2 - n.x) * .004 * k; n.vy += (H / 2 - n.y) * .006 * k;
+    n.vx *= .82; n.vy *= .82; n.x += n.vx; n.y += n.vy;
+    n.x = Math.min(W - n.r - 4, Math.max(n.r + 4, n.x)); n.y = Math.min(H - n.r - 16, Math.max(n.r + 4, n.y));
+  }
+  sim.alpha *= .985;
+}
+function draw() {
+  for (const e of sim.edges) { e.el.setAttribute("x1", e.a.x); e.el.setAttribute("y1", e.a.y); e.el.setAttribute("x2", e.b.x); e.el.setAttribute("y2", e.b.y); }
+  for (const n of sim.nodes) n.el.setAttribute("transform", "translate(" + n.x + "," + n.y + ")");
+}
+let raf = 0;
+function loop() { cancelAnimationFrame(raf); const s = sim; (function tick() { if (s !== sim) return; step(); draw(); if (s.alpha > .02 || s.drag) raf = requestAnimationFrame(tick); })(); }
+function paintGraph() {
+  if (!sim) return;
+  const near = new Set([SEL]);
+  for (const e of sim.edges) if (e.a.id === SEL || e.b.id === SEL) { near.add(e.a.id); near.add(e.b.id); }
+  for (const n of sim.nodes) n.el.setAttribute("class", "node" + (n.id === SEL ? " sel" : "") + (SEL && !near.has(n.id) ? " dim" : ""));
+  for (const e of sim.edges) { const on = SEL && (e.a.id === SEL || e.b.id === SEL); e.el.setAttribute("class", "edge" + (on ? " on" : "") + (SEL && !on ? " dim" : "")); }
+}
+count();
+</script>
+</body>
+</html>
